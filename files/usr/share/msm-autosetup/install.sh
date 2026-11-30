@@ -1,14 +1,14 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# 首次开机后台执行：安装 /root/pkg 下的 msm + luci-app-msm（不校验签名）。
-# 由 /etc/uci-defaults/95-msm-autosetup 拉起，脚本本身随镜像长期存在，可手动重跑。
+# 首次开机后台执行：安装 /root/pkg 目录下的所有 .apk（不校验签名）。
+# 由 /etc/uci-defaults/95-msm-autosetup 拉起；脚本随镜像长期存在，可手动重跑：
+#   sh /usr/share/msm-autosetup/install.sh
+# 约定：同一个软件包在 /root/pkg 里只保留一个版本，否则 apk 会因版本冲突报错。
 
 PKG_DIR="/root/pkg"
-APK_MAIN="msm-2.9.15_beta-r3_aarch64_cortex-a53.apk"
-APK_LUCI="luci-app-msm-2.9.15_beta-r3_all.apk"
-LOG="/root/pkg/msm-install.log"
+LOG="$PKG_DIR/msm-install.log"
 
-# 日志尽量写 U 盘；U 盘还没挂上时先落到 /tmp，最后再抄一份过去
+# U 盘还没挂上时日志先落到 /tmp
 log() {
 	echo "[$(date '+%F %T')] $*" >> "$LOG" 2>/dev/null ||
 		echo "[$(date '+%F %T')] $*" >> /tmp/msm-install.log 2>/dev/null
@@ -20,35 +20,38 @@ if [ -x /usr/bin/msm ]; then
 	exit 0
 fi
 
-# 等 U 盘挂载（fstab 一般很早挂好，这里最多等 2 分钟）
+# 等 U 盘挂载、并且目录里出现 apk（最多 2 分钟）
 i=0
 while [ "$i" -lt 24 ]; do
-	[ -f "$PKG_DIR/$APK_MAIN" ] && break
+	set -- "$PKG_DIR"/*.apk
+	[ -f "$1" ] && break
 	i=$((i + 1))
 	sleep 5
 done
 
-if [ ! -f "$PKG_DIR/$APK_MAIN" ] || [ ! -f "$PKG_DIR/$APK_LUCI" ]; then
-	log "ERROR: $PKG_DIR 里没有 $APK_MAIN / $APK_LUCI，跳过安装"
+set -- "$PKG_DIR"/*.apk
+if [ ! -f "$1" ]; then
+	log "ERROR: $PKG_DIR 下没有 .apk，跳过安装"
 	exit 1
 fi
 
-log "installing from $PKG_DIR (no signature check, non-repository package)"
-apk add --allow-untrusted --force-non-repository \
-	"$PKG_DIR/$APK_MAIN" "$PKG_DIR/$APK_LUCI" >>"$LOG" 2>&1
+log "installing $(printf '%s ' "$@")"
+apk add --allow-untrusted --force-non-repository "$@" >>"$LOG" 2>&1
 rc=$?
 
-if [ "$rc" -ne 0 ] || [ ! -x /usr/bin/msm ]; then
+if [ "$rc" -ne 0 ]; then
 	log "ERROR: apk add 失败 (rc=$rc)，详见上面的输出"
 	exit "$rc"
 fi
 
-log "installed: $(apk list --installed 2>/dev/null | grep -m1 '^msm-' )"
+log "installed: $(apk list --installed 2>/dev/null | grep -E '^msm-|^luci-app-msm-' | tr '\n' ' ' )"
 
-# 让面板服务开机自启并立刻生效；刷新 LuCI 的 rpcd 与缓存
-/etc/init.d/msm enable 2>/dev/null
-/etc/init.d/msm start 2>/dev/null
-/etc/init.d/rpcd restart 2>/dev/null
-rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache 2>/dev/null
+# 面板装了才去管它的服务，其它 apk 不受影响
+if [ -x /usr/bin/msm ]; then
+	/etc/init.d/msm enable 2>/dev/null
+	/etc/init.d/msm start 2>/dev/null
+	/etc/init.d/rpcd restart 2>/dev/null
+	rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache 2>/dev/null
+fi
 log "done"
 exit 0
