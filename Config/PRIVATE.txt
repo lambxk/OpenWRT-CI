@@ -19,4 +19,4 @@ CONFIG_PACKAGE_luci-app-diskman=y
 # 分区扩容 partexp：GENERAL.txt 里已经有 CONFIG_PACKAGE_luci-app-partexp=y，无需重复添加
 
 # 如只想留一个磁盘管理应用，解开下一行注释，关掉自带的 mini-diskmanager
-# CONFIG_PACKAGE_luci-app-mini-diskmanager=n
+CONFIG_PACKAGE_luci-app-mini-diskmanager=n
