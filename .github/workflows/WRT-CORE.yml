@@ -197,20 +197,6 @@ jobs:
 
           make defconfig -j$(nproc) && make clean -j$(nproc)
 
-      - name: Custom Files
-        run: |
-          cd ./wrt/
-
-          if [ -d "$GITHUB_WORKSPACE/files" ]; then
-            mkdir -p ./files
-            rsync -a "$GITHUB_WORKSPACE/files/" ./files/
-            find ./files -type f -exec chmod 0644 {} +
-            find ./files -type f -name "*.sh" -exec chmod 0755 {} +
-            find ./files -type f -path "*/uci-defaults/*" -exec chmod 0755 {} +
-            echo "custom files:"
-            find ./files -type f
-          fi
-
       - name: Prepare Rust Toolchain
         if: ${{ !inputs.WRT_TEST }}
         run: |
