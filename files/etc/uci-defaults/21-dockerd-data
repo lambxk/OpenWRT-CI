@@ -1,0 +1,10 @@
+#!/bin/sh
+# 默认把 Docker 数据目录放到 /root/docker，并用独立 daemon.json（避免被 LuCI 生成覆盖）
+[ -f /etc/config/dockerd ] || touch /etc/config/dockerd
+uci -q get dockerd.globals >/dev/null 2>&1 || uci set dockerd.globals=globals
+uci set dockerd.globals.data_root='/root/docker'
+uci set dockerd.globals.log_level='warn'
+uci set dockerd.globals.iptables='1'
+uci set dockerd.globals.alt_config_file='/etc/docker/daemon.json'
+uci commit dockerd
+exit 0

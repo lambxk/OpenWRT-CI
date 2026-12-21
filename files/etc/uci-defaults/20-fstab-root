@@ -1,0 +1,18 @@
+#!/bin/sh
+# 默认把 U 盘（uuid 9b83af75-5cd0-4548-ad44-539de92af0a8）挂载到 /root
+[ -f /etc/config/fstab ] || touch /etc/config/fstab
+uci -q get fstab.@global[0] >/dev/null 2>&1 || uci add fstab global >/dev/null
+uci set fstab.@global[0].anon_mount='1'
+uci set fstab.@global[0].auto_mount='1'
+uci set fstab.@global[0].delay_root='5'
+
+have=0
+uci show fstab 2>/dev/null | grep -q "\.target='/root'" && have=1
+if [ "$have" = "0" ]; then
+	uci add fstab mount >/dev/null
+	uci set fstab.@mount[-1].enabled='1'
+	uci set fstab.@mount[-1].uuid='9b83af75-5cd0-4548-ad44-539de92af0a8'
+	uci set fstab.@mount[-1].target='/root'
+fi
+uci commit fstab
+exit 0

@@ -1,0 +1,4 @@
+#!/bin/sh
+# 首次开机启用 msm-veth 服务（容器不存在时脚本自身会空转）
+/etc/init.d/msm-veth enable 2>/dev/null
+exit 0
