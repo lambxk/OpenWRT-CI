@@ -1,0 +1,6 @@
+#!/bin/sh
+# 关闭 LAN DNS 劫持（ROM 默认 dns_redirect=1 会把 LAN 的 53 全劫持到本机 dnsmasq，
+# 绕开 msm 的 DNS，导致 fake-ip 不生效）；让客户端直连 msm 的 10.0.0.2:53
+uci -q set dhcp.@dnsmasq[0].dns_redirect='0'
+uci commit dhcp
+exit 0
