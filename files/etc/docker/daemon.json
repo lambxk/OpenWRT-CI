@@ -3,5 +3,10 @@
   "log-level": "warn",
   "iptables": true,
   "ip6tables": false,
-  "features": { "containerd-snapshotter": true }
+  "features": { "containerd-snapshotter": true },
+  "proxies": {
+    "http-proxy": "http://10.0.0.2:7892",
+    "https-proxy": "http://10.0.0.2:7892",
+    "no-proxy": "localhost,127.0.0.1,10.0.0.0/16"
+  }
 }
