@@ -1,0 +1,9 @@
+#!/bin/sh
+# 默认防火墙入站/出站/转发全部接受：
+# fw4 默认 forward=REJECT 会丢弃无 zone 归属接口（如 docker compose 建的 br-<id> 网桥）的转发，
+# 导致容器出网、LAN 访问 docker 发布端口都不通；统一改为 ACCEPT。
+for opt in input output forward; do
+	[ "$(uci -q get "firewall.@defaults[0].$opt")" = "ACCEPT" ] || uci set "firewall.@defaults[0].$opt"='ACCEPT'
+done
+uci commit firewall
+exit 0
