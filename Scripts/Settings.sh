@@ -57,9 +57,13 @@ if [[ "${WRT_TARGET^^}" == *"QUALCOMMAX"* ]]; then
 	fi
 fi
 
-# 小米 BE10000：SFP+ 口改为 1000BASE-X，适配 1G GPON 猫棒
-BE10000_DTS="./target/linux/qualcommbe/dts/ipq9570-be10000.dts"
-if [[ "${WRT_TARGET^^}" == *"QUALCOMMBE"* ]] && [ -f "$BE10000_DTS" ]; then
-	awk '/ppe_sfp: port@6/{s=1} s&&/phy-mode = "10gbase-r";/{sub(/10gbase-r/,"1000base-x")} s&&/managed = "in-band-status";/{sub(/in-band-status/,"auto")} s&&/^[[:space:]]*};/{s=0} {print}' "$BE10000_DTS" > "${BE10000_DTS}.tmp" && mv "${BE10000_DTS}.tmp" "$BE10000_DTS"
-	echo "BE10000 SFP set to 1000base-x"
-fi
+# 小米 BE10000：SFP port@6 保持上游默认（10gbase-r）。
+# 2026-12-27 教训：把 phy-mode 改成 1000base-x、managed 改 auto 会导致有线以太网(PPE)初始化失败、
+# 只剩 WiFi 可用（能进 LuCI 但所有 LAN 口不通）。此口 SerDes 疑似不支持 1000base-x。
+# 故停用该补丁，恢复原始 DTS。猫棒 1G 问题另行评估（改换 2.5G 猫棒或别的口/设备）。
+#
+# BE10000_DTS="./target/linux/qualcommbe/dts/ipq9570-be10000.dts"
+# if [[ "${WRT_TARGET^^}" == *"QUALCOMMBE"* ]] && [ -f "$BE10000_DTS" ]; then
+# 	awk '/ppe_sfp: port@6/{s=1} s&&/phy-mode = "10gbase-r";/{sub(/10gbase-r/,"1000base-x")} s&&/managed = "in-band-status";/{sub(/in-band-status/,"auto")} s&&/^[[:space:]]*};/{s=0} {print}' "$BE10000_DTS" > "${BE10000_DTS}.tmp" && mv "${BE10000_DTS}.tmp" "$BE10000_DTS"
+# 	echo "BE10000 SFP set to 1000base-x"
+# fi
