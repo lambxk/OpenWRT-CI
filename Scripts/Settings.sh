@@ -2,6 +2,9 @@
 # SPDX-License-Identifier: MIT
 # Copyright (C) 2026 VIKINGYFY
 
+# 旁路部署：LAN 固定用 10.10.0.100/16，把 10.10.0.1 让给主网关（覆盖 workflow 传入的默认 10.10.0.1）
+WRT_IP="10.10.0.100"
+
 #移除luci-app-attendedsysupgrade
 find ./feeds/luci/collections/ -type f -name "Makefile" -exec sed -i "/attendedsysupgrade/d" {} +
 #修改默认主题
