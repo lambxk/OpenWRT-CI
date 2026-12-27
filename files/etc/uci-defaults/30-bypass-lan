@@ -1,0 +1,11 @@
+#!/bin/sh
+# 旁路由(bypass)部署：
+# 1) 关闭 LAN 上的 DHCP 服务，避免和主网关(10.10.0.1)抢着发地址、把自己当网关导致全网断网
+# 2) 本机自身上游网关/DNS 指向主网关 10.10.0.1（本机要能上网/跑服务）
+uci -q get dhcp.lan >/dev/null 2>&1 || uci set dhcp.lan=dhcp
+uci -q set dhcp.lan.ignore='1'
+uci -q set network.lan.gateway='10.10.0.1'
+uci -q set network.lan.dns='10.10.0.1'
+uci -q commit dhcp
+uci -q commit network
+exit 0
