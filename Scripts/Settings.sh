@@ -53,3 +53,10 @@ if [[ "${WRT_TARGET^^}" == *"QUALCOMMAX"* ]]; then
 		echo "qualcommax set up nowifi successfully!"
 	fi
 fi
+
+#小米 BE10000：SFP+ 口改为 2500BASE-X，支持 2.5G GPON 猫棒
+BE10000_DTS="./target/linux/qualcommbe/dts/ipq9570-be10000.dts"
+if [[ "${WRT_TARGET^^}" == *"QUALCOMMBE"* ]] && [ -f "$BE10000_DTS" ]; then
+	sed -i 's/phy-mode = "10gbase-r";/phy-mode = "2500base-x";/' "$BE10000_DTS"
+	echo "BE10000 SFP set to 2500base-x"
+fi
