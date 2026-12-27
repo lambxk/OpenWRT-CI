@@ -234,12 +234,12 @@ start_service() {
 	procd_set_param stderr 1
 	# Docker 引擎/containerd 出站代理（MSM 容器内 mihomo 混合端口）
 	procd_set_param env \
-		HTTP_PROXY=http://10.0.0.2:7892 \
-		HTTPS_PROXY=http://10.0.0.2:7892 \
-		http_proxy=http://10.0.0.2:7892 \
-		https_proxy=http://10.0.0.2:7892 \
-		NO_PROXY=localhost,127.0.0.1,10.0.0.0/16 \
-		no_proxy=localhost,127.0.0.1,10.0.0.0/16
+		HTTP_PROXY=http://10.10.0.2:7892 \
+		HTTPS_PROXY=http://10.10.0.2:7892 \
+		http_proxy=http://10.10.0.2:7892 \
+		https_proxy=http://10.10.0.2:7892 \
+		NO_PROXY=localhost,127.0.0.1,10.10.0.0/16 \
+		no_proxy=localhost,127.0.0.1,10.10.0.0/16
 	if [ -z "${DOCKERD_CONF}" ]; then
 		procd_set_param command /usr/bin/dockerd
 	else
