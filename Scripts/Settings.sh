@@ -54,9 +54,9 @@ if [[ "${WRT_TARGET^^}" == *"QUALCOMMAX"* ]]; then
 	fi
 fi
 
-#小米 BE10000：SFP+ 口改为 2500BASE-X，支持 2.5G GPON 猫棒
+# 小米 BE10000：SFP+ 口改为 1000BASE-X，适配 1G GPON 猫棒
 BE10000_DTS="./target/linux/qualcommbe/dts/ipq9570-be10000.dts"
 if [[ "${WRT_TARGET^^}" == *"QUALCOMMBE"* ]] && [ -f "$BE10000_DTS" ]; then
-	sed -i 's/phy-mode = "10gbase-r";/phy-mode = "2500base-x";/' "$BE10000_DTS"
-	echo "BE10000 SFP set to 2500base-x"
+	awk '/ppe_sfp: port@6/{s=1} s&&/phy-mode = "10gbase-r";/{sub(/10gbase-r/,"1000base-x")} s&&/managed = "in-band-status";/{sub(/in-band-status/,"auto")} s&&/^[[:space:]]*};/{s=0} {print}' "$BE10000_DTS" > "${BE10000_DTS}.tmp" && mv "${BE10000_DTS}.tmp" "$BE10000_DTS"
+	echo "BE10000 SFP set to 1000base-x"
 fi
