@@ -31,15 +31,8 @@ sed -i 's/255\.255\.255\.0/255.255.0.0/g' $CFG_FILE
 #修改默认主机名
 sed -i "s/hostname='.*'/hostname='$WRT_NAME'/g" $CFG_FILE
 
-#SFP(port@6) 适配 2.5G GPON 猫棒：phy-mode 10gbase-r -> 2500base-x，managed in-band-status -> auto
-#（qcom,ipq9574-pcs 驱动支持 2500BASEX；2500BASEX 不支持 in-band 自协商，故 managed 用 auto）
-for SFP_DTS in ./target/linux/qualcommbe/dts/ipq9570-be10000.dts ./target/linux/qualcommbe/dts/ipq9574-be10000-es.dts; do
-	[ -f "$SFP_DTS" ] || continue
-	sed -i '/ppe_sfp: port@6/,/sfp = <&sfp>;/ {
-		s/phy-mode = "10gbase-r"/phy-mode = "2500base-x"/
-		s/managed = "in-band-status"/managed = "auto"/
-	}' "$SFP_DTS"
-done
+#注意：不再改 SFP port@6 的 phy-mode（这口是 10G lane，强制 2500base-x 会把以太网控制器带崩，wan/sfp 全没了）
+#猫棒直插此口不通是硬件限制；要走猫棒请经带 2500base-x 自协商的交换机 SFP 口中转，RJ45 进路由器 WAN
 
 #配置文件修改
 echo "CONFIG_PACKAGE_luci=y" >> ./.config
