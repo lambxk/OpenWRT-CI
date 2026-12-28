@@ -1,0 +1,11 @@
+config usteer
+	option network 'lan'
+	option syslog '1'
+	option ipv6 '0'
+	option local_mode '0'
+	option debug_level '2'
+	option band_steering_threshold '0'
+	option band_steering_interval '30000'
+	option band_steering_min_snr '-65'
+	option aggressiveness '3'
+	option assoc_steering '0'
