@@ -1,15 +1,15 @@
 #!/bin/sh
 # 主路由模式网络初始化：
 #   - WAN 口(设备 wan) 采用 DHCP
-#   - LAN = 192.168.0.1/24（临时调试网段；后续改回 10.10.0.1/16）+ 默认 DHCP 服务
+#   - LAN = 10.10.0.1/16 + 默认 DHCP 服务
 #   - SFP 接口从 LAN(br-lan) 里移出，单独建立 pon 接口（设备 sfp，暂不配 IP/不拨号）
 # 说明：本脚本在首次开机 uci-defaults 阶段运行，基于自动生成的 network 配置做增量修改。
 
-# --- LAN: 静态 192.168.0.1/24（覆盖 config_generate 的 WRT_IP 默认值）---
+# --- LAN: 静态 10.10.0.1/16 ---
 uci -q get network.lan >/dev/null 2>&1 || uci set network.lan=interface
 uci set network.lan.proto='static'
-uci set network.lan.ipaddr='192.168.0.1'
-uci set network.lan.netmask='255.255.255.0'
+uci set network.lan.ipaddr='10.10.0.1'
+uci set network.lan.netmask='255.255.0.0'
 
 # --- WAN: DHCP ---
 uci -q get network.wan >/dev/null 2>&1 || uci set network.wan=interface
