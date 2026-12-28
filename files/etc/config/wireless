@@ -1,0 +1,10 @@
+# 5.2G 第二个 SSID：在主射频 radio0(5.2G) 上再挂一个 yy（多 BSS）
+# 其余 radio0/1/2 与 default_radioN 由 wifi-scripts 首启自动生成，这里只预置这个额外 VAP
+config wifi-iface 'wifi52_yy'
+	option device 'radio0'
+	option network 'lan'
+	option mode 'ap'
+	option ssid 'yy'
+	option encryption 'psk2+ccmp'
+	option key '123456787'
+	option disabled '0'
