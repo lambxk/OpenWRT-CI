@@ -18,6 +18,11 @@ for file in "$ROUTER_TOOL" "$WIFI_UC"; do
 	[ -f "$file" ] && sed -i "s/ssid '.*'/ssid '$WRT_SSID'/g; s/key '.*'/key '$WRT_WORD'/g" "$file"
 done
 
+#按频段自定义 SSID：2.4G=yy, 5.2G=YY, 5.8G=YY-GAME（改 wifi-scripts 的 default_ssid 返回；不匹配则回退默认名，不影响 WiFi 起来）
+if [ -f "$WIFI_UC" ]; then
+	sed -i "s|return substr(hostname, 0, size) + '-' + suffix;|return (band == '2G') ? 'yy' : (band == '5G') ? (first_channel >= 100 ? 'YY-GAME' : 'YY') : (band == '6G') ? 'YY-6G' : substr(hostname, 0, size) + '-' + suffix;|" "$WIFI_UC"
+fi
+
 CFG_FILE="./package/base-files/files/bin/config_generate"
 #修改默认IP地址
 sed -i "s/192\.168\.[0-9]*\.[0-9]*/$WRT_IP/g" $CFG_FILE
