@@ -26,6 +26,16 @@ sed -i 's/255\.255\.255\.0/255.255.0.0/g' $CFG_FILE
 #修改默认主机名
 sed -i "s/hostname='.*'/hostname='$WRT_NAME'/g" $CFG_FILE
 
+#SFP(port@6) 适配 2.5G GPON 猫棒：phy-mode 10gbase-r -> 2500base-x，managed in-band-status -> auto
+#（qcom,ipq9574-pcs 驱动支持 2500BASEX；2500BASEX 不支持 in-band 自协商，故 managed 用 auto）
+for SFP_DTS in ./target/linux/qualcommbe/dts/ipq9570-be10000.dts ./target/linux/qualcommbe/dts/ipq9574-be10000-es.dts; do
+	[ -f "$SFP_DTS" ] || continue
+	sed -i '/ppe_sfp: port@6/,/sfp = <&sfp>;/ {
+		s/phy-mode = "10gbase-r"/phy-mode = "2500base-x"/
+		s/managed = "in-band-status"/managed = "auto"/
+	}' "$SFP_DTS"
+done
+
 #配置文件修改
 echo "CONFIG_PACKAGE_luci=y" >> ./.config
 echo "CONFIG_LUCI_LANG_zh_Hans=y" >> ./.config
