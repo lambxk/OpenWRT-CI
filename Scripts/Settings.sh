@@ -20,7 +20,12 @@ done
 
 #按频段自定义 SSID：2.4G=yy, 5.2G=YY, 5.8G=YY-GAME（改 wifi-scripts 的 default_ssid 返回；不匹配则回退默认名，不影响 WiFi 起来）
 if [ -f "$WIFI_UC" ]; then
-	sed -i "s|return substr(hostname, 0, size) + '-' + suffix;|return (band == '2G') ? 'yy' : (band == '5G') ? (first_channel >= 100 ? 'YY-GAME' : 'YY') : (band == '6G') ? 'YY-6G' : substr(hostname, 0, size) + '-' + suffix;|" "$WIFI_UC"
+	sed -i "s|return substr(hostname, 0, size) + '-' + suffix;|return (band == '2G') ? 'YY' : (band == '5G') ? (first_channel >= 100 ? 'YY-GAME' : 'YY') : (band == '6G') ? 'YY-6G' : substr(hostname, 0, size) + '-' + suffix;|" "$WIFI_UC"
+fi
+
+#给自动生成的 wifi-iface 注入 802.11k/v（usteer band steering 需要）
+if [ -f "$WIFI_UC" ]; then
+	sed -i "s|device: name, network: 'lan', mode: 'ap',|device: name, network: 'lan', mode: 'ap', ieee80211k: '1', ieee80211v: '1', bss_transition: '1',|" "$WIFI_UC"
 fi
 
 CFG_FILE="./package/base-files/files/bin/config_generate"
@@ -40,6 +45,8 @@ echo "CONFIG_LUCI_LANG_zh_Hans=y" >> ./.config
 echo "CONFIG_PACKAGE_luci-theme-$WRT_THEME=y" >> ./.config
 echo "CONFIG_PACKAGE_luci-app-$WRT_THEME=y" >> ./.config
 echo "CONFIG_PACKAGE_luci-app-$WRT_THEME-config=y" >> ./.config
+echo "CONFIG_PACKAGE_usteer=y" >> ./.config
+echo "CONFIG_PACKAGE_luci-app-usteer=y" >> ./.config
 
 #引入私有扩展配置
 if [ -f "$GITHUB_WORKSPACE/Config/PRIVATE.txt" ]; then
