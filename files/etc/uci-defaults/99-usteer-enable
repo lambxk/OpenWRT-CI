@@ -1,4 +1,0 @@
-#!/bin/sh
-# 首次启动启用 usteer（band steering）
-/etc/init.d/usteer enable
-exit 0

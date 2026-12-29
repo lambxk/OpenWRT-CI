@@ -18,12 +18,18 @@ for file in "$ROUTER_TOOL" "$WIFI_UC"; do
 	[ -f "$file" ] && sed -i "s/ssid '.*'/ssid '$WRT_SSID'/g; s/key '.*'/key '$WRT_WORD'/g" "$file"
 done
 
-#按频段自定义 SSID：2.4G=yy, 5.2G=YY, 5.8G=YY-GAME（改 wifi-scripts 的 default_ssid 返回；不匹配则回退默认名，不影响 WiFi 起来）
+#按频段自定义 SSID（三个独立 SSID，不做同名双频合一）：2.4G=YY-2.4G, 5.2G=YY-5G, 5.8G=YY-GAME（改 wifi-scripts 的 default_ssid 返回；不匹配则回退默认名，不影响 WiFi 起来）
 if [ -f "$WIFI_UC" ]; then
-	sed -i "s|return substr(hostname, 0, size) + '-' + suffix;|return (band == '2G') ? 'YY' : (band == '5G') ? (first_channel >= 100 ? 'YY-GAME' : 'YY') : (band == '6G') ? 'YY-6G' : substr(hostname, 0, size) + '-' + suffix;|" "$WIFI_UC"
+	sed -i "s|return substr(hostname, 0, size) + '-' + suffix;|return (band == '2G') ? 'YY-2.4G' : (band == '5G') ? (first_channel >= 100 ? 'YY-GAME' : 'YY-5G') : (band == '6G') ? 'YY-6G' : substr(hostname, 0, size) + '-' + suffix;|" "$WIFI_UC"
 fi
 
-#给自动生成的 wifi-iface 注入 802.11k/v（usteer band steering 需要）
+#2.4G 固定 ch6 + 20MHz（ch1 有邻居 CU_666 -37dBm、ch11 有 ChinaNet -55dBm，ch6 最干净；2.4G 跑 40M 边缘更容易掉）
+if [ -f "$WIFI_UC" ]; then
+	sed -i "s|channel = 'auto';|channel = (band_name == '2G') ? '6' : 'auto';|" "$WIFI_UC"
+	sed -i "s|htmode = plan?.htmode ?? htmode;|htmode = (band_name == '2G') ? 'EHT20' : (plan?.htmode ?? htmode);|" "$WIFI_UC"
+fi
+
+#给自动生成的 wifi-iface 注入 802.11k/v（漫游邻居报告/BSS 转换，单 AP 下无副作用，留作多 AP 扩展）
 if [ -f "$WIFI_UC" ]; then
 	sed -i "s|device: name, network: 'lan', mode: 'ap',|device: name, network: 'lan', mode: 'ap', ieee80211k: '1', ieee80211v: '1', bss_transition: '1',|" "$WIFI_UC"
 fi
@@ -45,8 +51,6 @@ echo "CONFIG_LUCI_LANG_zh_Hans=y" >> ./.config
 echo "CONFIG_PACKAGE_luci-theme-$WRT_THEME=y" >> ./.config
 echo "CONFIG_PACKAGE_luci-app-$WRT_THEME=y" >> ./.config
 echo "CONFIG_PACKAGE_luci-app-$WRT_THEME-config=y" >> ./.config
-echo "CONFIG_PACKAGE_usteer=y" >> ./.config
-echo "CONFIG_PACKAGE_luci-app-usteer=y" >> ./.config
 
 #引入私有扩展配置
 if [ -f "$GITHUB_WORKSPACE/Config/PRIVATE.txt" ]; then
