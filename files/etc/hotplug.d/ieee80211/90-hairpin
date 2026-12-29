@@ -1,0 +1,5 @@
+#!/bin/sh
+# Allow wireless clients on the same AP to talk to each other through the bridge
+for i in /sys/class/net/wl*-ap*/brport/hairpin_mode; do
+    [ -w "$i" ] && echo 1 > "$i"
+done
