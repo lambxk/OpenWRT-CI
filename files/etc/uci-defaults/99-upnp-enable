@@ -1,0 +1,8 @@
+#!/bin/sh
+# 首次启动默认启用 UPnP（upnpd）
+uci -q set upnpd.config.enabled='1'
+uci -q set upnpd.config.enable_upnp='1'
+uci -q set upnpd.config.enable_natpmp='1'
+uci -q commit upnpd
+/etc/init.d/miniupnpd enable
+exit 0
