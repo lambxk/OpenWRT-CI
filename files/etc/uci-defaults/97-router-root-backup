@@ -1,0 +1,9 @@
+#!/bin/sh
+# 每周日 03:00 由路由器本机把 /root 压缩后写入飞牛 NAS（NFS）
+mkdir -p /etc/crontabs
+touch /etc/crontabs/root
+chmod 600 /etc/crontabs/root
+grep -q 'router-root-backup.sh' /etc/crontabs/root 2>/dev/null || \
+  echo '0 3 * * 0 /usr/bin/router-root-backup.sh' >> /etc/crontabs/root
+/etc/init.d/cron enable 2>/dev/null
+exit 0
