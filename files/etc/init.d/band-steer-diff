@@ -1,0 +1,23 @@
+#!/bin/sh /etc/rc.common
+# 启动 2.4G/5.2G 差值频段引导看门狗（与 usteer 配合，usteer 只负责上报探针信号）
+START=99
+STOP=10
+PIDFILE=/var/run/band-steer-diff.pid
+
+start() {
+	[ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null && return 0
+	/usr/bin/band-steer-diff.sh >/dev/null 2>&1 < /dev/null &
+	echo $! > "$PIDFILE"
+}
+
+stop() {
+	killall band-steer-diff.sh 2>/dev/null
+	rm -f "$PIDFILE"
+	true
+}
+
+restart() {
+	stop
+	sleep 1
+	start
+}

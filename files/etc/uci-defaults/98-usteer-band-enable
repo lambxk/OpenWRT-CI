@@ -1,0 +1,5 @@
+#!/bin/sh
+# 首次启动启用 usteer（仅上报探针信号）与差值频段引导看门狗
+/etc/init.d/usteer enable
+/etc/init.d/band-steer-diff enable
+exit 0

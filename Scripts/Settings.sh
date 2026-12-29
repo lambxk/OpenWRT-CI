@@ -18,9 +18,9 @@ for file in "$ROUTER_TOOL" "$WIFI_UC"; do
 	[ -f "$file" ] && sed -i "s/ssid '.*'/ssid '$WRT_SSID'/g; s/key '.*'/key '$WRT_WORD'/g" "$file"
 done
 
-#按频段自定义 SSID（三个独立 SSID，不做同名双频合一）：2.4G=YY-2.4G, 5.2G=YY-5G, 5.8G=YY-GAME（改 wifi-scripts 的 default_ssid 返回；不匹配则回退默认名，不影响 WiFi 起来）
+#按频段自定义 SSID（双频同名 YY，2.4G 与 5.2G 共用；5.8G=YY-GAME）：2.4G=YY, 5.2G=YY, 5.8G=YY-GAME（改 wifi-scripts 的 default_ssid 返回；不匹配则回退默认名，不影响 WiFi 起来）
 if [ -f "$WIFI_UC" ]; then
-	sed -i "s|return substr(hostname, 0, size) + '-' + suffix;|return (band == '2G') ? 'YY-2.4G' : (band == '5G') ? (first_channel >= 100 ? 'YY-GAME' : 'YY-5G') : (band == '6G') ? 'YY-6G' : substr(hostname, 0, size) + '-' + suffix;|" "$WIFI_UC"
+	sed -i "s|return substr(hostname, 0, size) + '-' + suffix;|return (band == '2G') ? 'YY' : (band == '5G') ? (first_channel >= 100 ? 'YY-GAME' : 'YY') : (band == '6G') ? 'YY-6G' : substr(hostname, 0, size) + '-' + suffix;|" "$WIFI_UC"
 fi
 
 #2.4G 固定 ch6 + 20MHz（ch1 有邻居 CU_666 -37dBm、ch11 有 ChinaNet -55dBm，ch6 最干净；2.4G 跑 40M 边缘更容易掉）
@@ -51,6 +51,10 @@ echo "CONFIG_LUCI_LANG_zh_Hans=y" >> ./.config
 echo "CONFIG_PACKAGE_luci-theme-$WRT_THEME=y" >> ./.config
 echo "CONFIG_PACKAGE_luci-app-$WRT_THEME=y" >> ./.config
 echo "CONFIG_PACKAGE_luci-app-$WRT_THEME-config=y" >> ./.config
+
+# usteer：仅用其探针/客户端信号上报，band steering 由 files/usr/bin/band-steer-diff.sh 接管
+echo "CONFIG_PACKAGE_usteer=y" >> ./.config
+echo "CONFIG_PACKAGE_luci-app-usteer=y" >> ./.config
 
 #引入私有扩展配置
 if [ -f "$GITHUB_WORKSPACE/Config/PRIVATE.txt" ]; then
