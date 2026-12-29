@@ -1,0 +1,5 @@
+#!/bin/sh
+# 首次开机启用 /root U 盘守护（掉盘重挂后自动重启 dockerd）
+chmod +x /usr/bin/usb-root-guard.sh /etc/init.d/usb-root-guard 2>/dev/null
+/etc/init.d/usb-root-guard enable 2>/dev/null
+exit 0
