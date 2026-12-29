@@ -1,7 +1,7 @@
 #!/bin/sh
 # 主路由模式网络初始化：
 #   - WAN 口(设备 wan) 采用 DHCP
-#   - LAN = 10.10.0.1/16 + 默认 DHCP 服务
+#   - LAN = 10.10.0.1/16，DHCP 从 10.10.10.100 起分配（/16 下偏移 2660，范围 .100-.249）
 #   - SFP 接口从 LAN(br-lan) 里移出，单独建立 pon 接口（设备 sfp，暂不配 IP/不拨号）
 # 说明：本脚本在首次开机 uci-defaults 阶段运行，基于自动生成的 network 配置做增量修改。
 
@@ -28,4 +28,13 @@ uci set network.pon.device='sfp'
 uci set network.pon.proto='none'
 
 uci -q commit network
+
+# --- DHCP: 起始地址 10.10.10.100（/16 网段下偏移量 2660），范围 10.10.10.100-10.10.10.249 ---
+uci -q get dhcp.lan >/dev/null 2>&1 || {
+	uci set dhcp.lan=dhcp
+	uci set dhcp.lan.interface='lan'
+}
+uci set dhcp.lan.start='2660'
+uci set dhcp.lan.limit='150'
+uci -q commit dhcp
 exit 0
