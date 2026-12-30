@@ -45,6 +45,19 @@ sed -i "s/hostname='.*'/hostname='$WRT_NAME'/g" $CFG_FILE
 #注意：不再改 SFP port@6 的 phy-mode（这口是 10G lane，强制 2500base-x 会把以太网控制器带崩，wan/sfp 全没了）
 #猫棒直插此口不通是硬件限制；要走猫棒请经带 2500base-x 自协商的交换机 SFP 口中转，RJ45 进路由器 WAN
 
+# SFP 猫棒（华为 MA5671A，2500base-X）：给 sfp 驱动里该模块的 quirk 清掉 Autoneg 位。
+# 背景：ipq9574 PCS 的 2500BASE-X 只支持 in-band 自协商关闭（LINK_INBAND_DISABLE），
+# 而 sfp-bus 给模块能力总会置 Autoneg 位 → phylink 校验报 "autoneg setting not compatible with PCS"，
+# sfp 状态机进 error，SFP 口一直 NO-CARRIER（LuCI 显示未连接）。
+# 补丁只改 MA5671A 这一条 quirk，不改 port@6 的 phy-mode（仍 10gbase-r），其它模块不受影响。
+SFP_QUIRK_PATCH="$GITHUB_WORKSPACE/patches/qualcommbe/0800-net-sfp-ma5671a-disable-autoneg.patch"
+if [ -f "$SFP_QUIRK_PATCH" ] && [ -d ./target/linux/qualcommbe/patches-6.18 ]; then
+	cp "$SFP_QUIRK_PATCH" ./target/linux/qualcommbe/patches-6.18/
+	echo "SFP MA5671A quirk patch installed"
+else
+	echo "WARNING: SFP MA5671A quirk patch not installed (missing patch or patches dir)"
+fi
+
 #配置文件修改
 echo "CONFIG_PACKAGE_luci=y" >> ./.config
 echo "CONFIG_LUCI_LANG_zh_Hans=y" >> ./.config
