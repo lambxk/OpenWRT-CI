@@ -49,5 +49,24 @@ uci set dhcp.lan.leasetime='30m'
 # 不额外把自己（路由器）当 DNS 下发，DNS 只走上面 option 6
 uci set dhcp.lan.dns_service='0'
 uci set dhcp.lan.ra_dns='0'
+
+# --- DHCP 静态租约（按 MAC 固定 IP，在 10.10.10.100-.249 地址池之外）---
+add_host() {
+	name="$1"; mac="$2"; ip="$3"
+	for sec in $(uci -q show dhcp | sed -n "s/^dhcp\.\([^.=]*\)=host$/\1/p"); do
+		h_ip=$(uci -q get "dhcp.$sec.ip")
+		h_mac=$(uci -q get "dhcp.$sec.mac")
+		if [ "$h_ip" = "$ip" ] || [ "$h_mac" = "$mac" ]; then
+			uci -q delete "dhcp.$sec"
+		fi
+	done
+	uci add dhcp host >/dev/null
+	uci -q set "dhcp.@host[-1].name=$name"
+	uci -q set "dhcp.@host[-1].mac=$mac"
+	uci -q set "dhcp.@host[-1].ip=$ip"
+}
+add_host DD bc:24:11:c2:bf:bc 10.10.1.1      # 本机 DD（1Panel/服务器）
+add_host fnos bc:24:11:a9:b8:11 10.10.1.2   # fnos
+
 uci -q commit dhcp
 exit 0
