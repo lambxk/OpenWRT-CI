@@ -1,0 +1,34 @@
+From: alma <alma@local>
+Subject: [PATCH] net: pcs: qcom-ipq9574: report 2500base-X link when in-band AN is disabled
+
+Like 1000BASEX, the PCS link status bit does not track a forced Base-X
+SFP host connection on this hardware.  With in-band autoneg disabled
+(phylink neg_mode PHYLINK_PCS_NEG_INBAND_DISABLED) the polling
+pcs_get_state() therefore reports link=0 forever and the netdev never
+gets carrier, even though the SFP module is present and LOS is off.
+
+Mirror the 1000BASEX handling for 2500BASEX: when in-band autoneg is
+disabled, report the link up at 2500/full-duplex; the SFP state machine
+(LOS) gates phylink otherwise.
+
+---
+--- a/drivers/net/pcs/pcs-qcom-ipq9574.c
++++ b/drivers/net/pcs/pcs-qcom-ipq9574.c
+@@ -874,6 +874,17 @@
+ 		ipq_pcs_get_state_sgmii(qpcs, index, state);
+ 		break;
+ 	case PHY_INTERFACE_MODE_2500BASEX:
++		/* Without in-band negotiation, the module's LOS signal gates
++		 * phylink. The PCS status bit does not track a forced Base-X
++		 * SFP host connection on this hardware, same as 1000BASEX.
++		 */
++		if (neg_mode == PHYLINK_PCS_NEG_INBAND_DISABLED) {
++			state->link = true;
++			state->speed = SPEED_2500;
++			state->duplex = DUPLEX_FULL;
++			state->pause |= MLO_PAUSE_TXRX_MASK;
++			break;
++		}
+ 		ipq_pcs_get_state_2500basex(qpcs, state);
+ 		break;
+ 	case PHY_INTERFACE_MODE_USXGMII:

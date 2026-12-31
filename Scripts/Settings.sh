@@ -45,6 +45,22 @@ sed -i "s/hostname='.*'/hostname='$WRT_NAME'/g" $CFG_FILE
 #注意：不再改 SFP port@6 的 phy-mode（这口是 10G lane，强制 2500base-x 会把以太网控制器带崩，wan/sfp 全没了）
 #猫棒直插此口不通是硬件限制；要走猫棒请经带 2500base-x 自协商的交换机 SFP 口中转，RJ45 进路由器 WAN
 
+# SFP 猫棒（华为 MA5671A，2500base-X）的两份内核补丁：
+#  0800-...: sfp 驱动给 MA5671A 的 quirk 清掉 Autoneg 位（ipq9574 PCS 的 2500BASE-X 只支持
+#            in-band 自协商关闭；sfp-bus 总会置 Autoneg → phylink 报
+#            "autoneg setting not compatible with PCS"、sfp 状态机 error）。
+#  0810-...: pcs-qcom-ipq9574 在 2500BASEX 且 in-band 关闭时，把 link 直接上报为 up
+#            （和 1000BASEX 一样：PCS 的 link 状态位不反映强制 Base-X 的 SFP 连接，
+#             由 SFP 状态机的 LOS 门控）。
+# 不改 port@6 的 phy-mode（仍 10gbase-r），其它模块不受影响。
+SFP_PATCH_DIR="$GITHUB_WORKSPACE/patches/qualcommbe"
+if [ -d "$SFP_PATCH_DIR" ] && [ -d ./target/linux/qualcommbe/patches-6.18 ]; then
+	cp "$SFP_PATCH_DIR"/*.patch ./target/linux/qualcommbe/patches-6.18/
+	echo "SFP patches installed: $(ls "$SFP_PATCH_DIR" | tr '\n' ' ')"
+else
+	echo "WARNING: SFP patches not installed (missing patches dir)"
+fi
+
 #配置文件修改
 echo "CONFIG_PACKAGE_luci=y" >> ./.config
 echo "CONFIG_LUCI_LANG_zh_Hans=y" >> ./.config
