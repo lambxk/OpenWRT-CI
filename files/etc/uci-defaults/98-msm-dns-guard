@@ -1,0 +1,5 @@
+#!/bin/sh
+# 首次开机启用 msm DNS 守护：10.10.0.2 解析失败时把 LAN DHCP 的 DNS 切到 10.10.0.1，恢复后切回
+chmod +x /usr/bin/msm-dns-guard.sh /etc/init.d/msm-dns-guard 2>/dev/null
+/etc/init.d/msm-dns-guard enable 2>/dev/null
+exit 0
