@@ -1,8 +1,8 @@
 #!/bin/sh
 # 主路由模式网络初始化：
-#   - WAN 口(设备 wan) 采用 PPPoE 拨号
+#   - WAN 口(设备 wan) 采用 PPPoE 拨号（线路一）
 #   - LAN = 10.10.0.1/16，DHCP 从 10.10.10.100 起分配（/16 下偏移 2660，范围 .100-.249）
-#   - SFP 接口从 LAN(br-lan) 里移出，单独建立 pon 接口（设备 sfp，暂不配 IP/不拨号）
+#   - SFP 接口从 LAN(br-lan) 里移出，单独建立 pon 接口（设备 sfp），PPPoE 拨号（线路二）
 # 说明：本脚本在首次开机 uci-defaults 阶段运行，基于自动生成的 network 配置做增量修改。
 
 # --- LAN: 静态 10.10.0.1/16 ---
@@ -11,7 +11,7 @@ uci set network.lan.proto='static'
 uci set network.lan.ipaddr='10.10.0.1'
 uci set network.lan.netmask='255.255.0.0'
 
-# --- WAN: PPPoE ---
+# --- WAN: PPPoE（线路一）---
 uci -q get network.wan >/dev/null 2>&1 || uci set network.wan=interface
 uci -q set network.wan.device='wan'
 uci set network.wan.proto='pppoe'
@@ -23,11 +23,14 @@ for dev in $(uci show network 2>/dev/null | sed -n "s/^network\.\([^.]*\)\.name=
 	uci -q del_list "network.${dev}.ports=sfp"
 done
 
-# --- PON: SFP 单独接口（脱离 LAN）---
+# --- PON: SFP 单独接口（脱离 LAN），PPPoE（线路二）---
 uci -q delete network.pon
 uci set network.pon=interface
 uci set network.pon.device='sfp'
-uci set network.pon.proto='none'
+uci set network.pon.proto='pppoe'
+uci set network.pon.username='15829478072'
+uci set network.pon.password='926481'
+uci set network.pon.norelease='1'
 
 uci -q commit network
 
