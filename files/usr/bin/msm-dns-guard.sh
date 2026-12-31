@@ -14,6 +14,8 @@ OK_THRESHOLD=3       # 连续成功多少次判定恢复
 HOLD=120             # 切换后冷却期（秒），防止来回抖
 TRY_GAP=60           # 两次切换尝试之间的最小间隔（秒）
 PROBE_TIMEOUT=2      # 单次 nslookup 超时（秒）
+BOOT_GRACE=180       # 开机阶段先等 msm(10.10.0.2) 启动的宽限时间（秒），期间不判故障
+BOOT_UPTIME=300      # 仅当开机时间小于该值（秒）时才启用启动宽限（手动重启服务不会白等）
 FORCE=/tmp/msm-dns-guard.force-down   # 调试用：内容为 epoch 秒，未到该时刻前视为 10.10.0.2 挂了
 
 LOG=/tmp/msm-dns-guard.log
@@ -105,6 +107,23 @@ fails=0
 oks=0
 last_switch=0
 last_try=0
+
+# 开机阶段：docker/msm 容器可能还没起来，先等 10.10.0.2 就绪（最多 BOOT_GRACE 秒），期间不累计失败
+up=$(cut -d. -f1 /proc/uptime 2>/dev/null)
+case "$up" in ''|*[!0-9]*) up=9999 ;; esac
+if [ "$state" = primary ] && [ "$up" -lt "$BOOT_UPTIME" ]; then
+	waited=0
+	while [ "$waited" -lt "$BOOT_GRACE" ]; do
+		probe_primary && break
+		sleep 5
+		waited=$((waited + 5))
+	done
+	if [ "$waited" -lt "$BOOT_GRACE" ]; then
+		[ "$waited" -gt 0 ] && log "$PRIMARY 已就绪（开机等待 ${waited}s）"
+	else
+		log "$PRIMARY 开机等待 ${BOOT_GRACE}s 仍未就绪，开始正常探测"
+	fi
+fi
 
 while :; do
 	now=$(date +%s)
