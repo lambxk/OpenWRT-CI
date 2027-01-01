@@ -48,6 +48,14 @@ sed -i "s/hostname='.*'/hostname='$WRT_NAME'/g" $CFG_FILE
 #   （0314 + 0313-02 + 0327-02）。这里再装回 0800（sfp 驱动给 MA5671A 的 quirk 清掉 Autoneg 位），
 #   用来对比验证「路由器重启后猫棒 host 口不发包」的问题；0800 只作用于 MA5671A，与上游修复不冲突。
 #   原 0810 与上游新 0313-02 上下文冲突（且功能等价），不再安装。
+# ---- 上游源码回退到 2026-12-28 的 owrt 快照（b53e8d04，fc907922 之前）----
+# 配合本地 0800 + 0810，复现 12-31 那版可用的组合，用来验证「路由器重启后猫棒掉线」
+UPSTREAM_PIN=b53e8d04d9ec6f6ce3f85029cf42e300c796aae0
+if [ -d .git ] && [ "$(git rev-parse HEAD 2>/dev/null)" != "$UPSTREAM_PIN" ]; then
+	echo "Pinning upstream to $UPSTREAM_PIN"
+	git fetch --depth 1 origin "$UPSTREAM_PIN" && git checkout -q FETCH_HEAD || echo "WARNING: upstream pin failed"
+fi
+
 SFP_PATCH_DIR="$GITHUB_WORKSPACE/patches/qualcommbe"
 if [ -d "$SFP_PATCH_DIR" ] && [ -d ./target/linux/qualcommbe/patches-6.18 ]; then
 	cp "$SFP_PATCH_DIR"/*.patch ./target/linux/qualcommbe/patches-6.18/
