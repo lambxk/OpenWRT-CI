@@ -53,7 +53,7 @@ sed -i "s/hostname='.*'/hostname='$WRT_NAME'/g" $CFG_FILE
 UPSTREAM_PIN=b53e8d04d9ec6f6ce3f85029cf42e300c796aae0
 if [ -d .git ] && [ "$(git rev-parse HEAD 2>/dev/null)" != "$UPSTREAM_PIN" ]; then
 	echo "Pinning upstream to $UPSTREAM_PIN"
-	git fetch --depth 1 origin "$UPSTREAM_PIN" && git checkout -q FETCH_HEAD || echo "WARNING: upstream pin failed"
+	git fetch --depth 1 origin "$UPSTREAM_PIN" && git checkout -q -f FETCH_HEAD || echo "WARNING: upstream pin failed"
 fi
 
 SFP_PATCH_DIR="$GITHUB_WORKSPACE/patches/qualcommbe"
