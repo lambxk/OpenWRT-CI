@@ -34,6 +34,15 @@ uci set network.pon.password='926481'
 uci set network.pon.norelease='1'
 uci set network.pon.metric='20'
 
+# --- 把 pon 也加入 wan 防火墙区域 ---
+# 否则 pon 不在任何 zone 里：没有 masquerade/全锥 NAT，pon 一旦成为默认路由，内网出网就不通
+wan_zone=$(uci -q show firewall 2>/dev/null | sed -n "s/^firewall\.\(@zone\[[0-9]*\]\)\.name='wan'$/\1/p" | head -1)
+if [ -n "$wan_zone" ]; then
+	uci -q del_list "firewall.${wan_zone}.network=pon"
+	uci add_list "firewall.${wan_zone}.network=pon"
+	uci -q commit firewall
+fi
+
 uci -q commit network
 
 # --- DHCP: 起始地址 10.10.10.100（/16 网段下偏移量 2660），范围 10.10.10.100-10.10.10.249 ---
