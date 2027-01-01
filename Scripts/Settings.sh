@@ -42,20 +42,6 @@ sed -i 's/255\.255\.255\.0/255.255.0.0/g' $CFG_FILE
 #修改默认主机名
 sed -i "s/hostname='.*'/hostname='$WRT_NAME'/g" $CFG_FILE
 
-#注意：不改 SFP port@6 的 phy-mode（保持默认 10gbase-r），其它模块不受影响
-# SFP 猫棒（华为 MA5671A，2500base-X）：
-#   上游 owrt 的 fc907922（issue #246）已通用修复 in-band autoneg 校验与 2500BASEX link 上报
-#   （0314 + 0313-02 + 0327-02）。这里再装回 0800（sfp 驱动给 MA5671A 的 quirk 清掉 Autoneg 位），
-#   用来对比验证「路由器重启后猫棒 host 口不发包」的问题；0800 只作用于 MA5671A，与上游修复不冲突。
-#   0810 已删除（与上游新 0313-02 冲突且功能等价，2500BASEX link 上报由上游负责）。
-SFP_PATCH_DIR="$GITHUB_WORKSPACE/patches/qualcommbe"
-if [ -d "$SFP_PATCH_DIR" ] && [ -d ./target/linux/qualcommbe/patches-6.18 ]; then
-	cp "$SFP_PATCH_DIR"/*.patch ./target/linux/qualcommbe/patches-6.18/
-	echo "SFP patches installed: $(ls "$SFP_PATCH_DIR" | tr '\n' ' ')"
-else
-	echo "WARNING: SFP patches not installed (missing patches dir)"
-fi
-
 #配置文件修改
 echo "CONFIG_PACKAGE_luci=y" >> ./.config
 echo "CONFIG_LUCI_LANG_zh_Hans=y" >> ./.config
