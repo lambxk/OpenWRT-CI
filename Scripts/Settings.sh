@@ -43,13 +43,18 @@ sed -i 's/255\.255\.255\.0/255.255.0.0/g' $CFG_FILE
 sed -i "s/hostname='.*'/hostname='$WRT_NAME'/g" $CFG_FILE
 
 #注意：不改 SFP port@6 的 phy-mode（保持默认 10gbase-r），其它模块不受影响
-# SFP 猫棒（华为 MA5671A / ALCATEL 3FE46541AA，2500base-X）的问题已由上游修复：
-#   VIKINGYFY/immortalwrt owrt 分支 commit fc907922（issue #246）
-#   - 0314-net-phylink-validate-optical-SFP-autoneg-after-PCS-filtering.patch：
-#       phylink 先过 PCS 校验再检查 in-band autoneg（PCS 会把 2500BASEX 的 Autoneg 位清掉）
-#   - 0313-02：pcs 给直连 SFP 口打 sfp 标记，2500BASEX 且 in-band 关闭时在 UNIPHY 配置成功后上报 link
-#   - 0327-02：直连 SFP 口默认 default_an_inband
-# 编译时直接 git clone 上游 owrt 分支，无需本地补丁（原 patches/qualcommbe 的 0800/0810 已删除）。
+# SFP 猫棒（华为 MA5671A，2500base-X）：
+#   上游 owrt 的 fc907922（issue #246）已通用修复 in-band autoneg 校验与 2500BASEX link 上报
+#   （0314 + 0313-02 + 0327-02）。这里再装回 0800（sfp 驱动给 MA5671A 的 quirk 清掉 Autoneg 位），
+#   用来对比验证「路由器重启后猫棒 host 口不发包」的问题；0800 只作用于 MA5671A，与上游修复不冲突。
+#   原 0810 与上游新 0313-02 上下文冲突（且功能等价），不再安装。
+SFP_PATCH_DIR="$GITHUB_WORKSPACE/patches/qualcommbe"
+if [ -d "$SFP_PATCH_DIR" ] && [ -d ./target/linux/qualcommbe/patches-6.18 ]; then
+	cp "$SFP_PATCH_DIR"/*.patch ./target/linux/qualcommbe/patches-6.18/
+	echo "SFP patches installed: $(ls "$SFP_PATCH_DIR" | tr '\n' ' ')"
+else
+	echo "WARNING: SFP patches not installed (missing patches dir)"
+fi
 
 #配置文件修改
 echo "CONFIG_PACKAGE_luci=y" >> ./.config
