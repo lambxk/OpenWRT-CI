@@ -1,0 +1,22 @@
+#!/bin/sh
+# 启动完成后检查 SFP 猫棒：
+# 2500base-X 是强制模式（无自协商），路由器重启后猫棒主机口可能卡在不发包的状态，
+# 表现是 sfp carrier=1 但 rx_packets 一直是 0、pppoe-pon 一直 PADO timeout。
+# 实测把 sfp down 10 秒再 up（让猫棒看到 link 真正断过一次）就能唤醒猫棒主机口。
+(
+	for i in $(seq 1 45); do
+		[ -e /sys/class/net/sfp ] && [ "$(cat /sys/class/net/sfp/carrier 2>/dev/null)" = "1" ] && break
+		sleep 2
+	done
+	sleep 5
+	if [ "$(cat /sys/class/net/sfp/statistics/rx_packets 2>/dev/null || echo 1)" = "0" ]; then
+		logger -t sfp-reset "sfp carrier up but rx_packets=0, cycling sfp link (down 10s)"
+		ip link set sfp down
+		sleep 10
+		ip link set sfp up
+		sleep 5
+		logger -t sfp-reset "after cycle rx_packets=$(cat /sys/class/net/sfp/statistics/rx_packets 2>/dev/null)"
+	fi
+) &
+
+exit 0
