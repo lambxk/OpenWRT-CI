@@ -1,9 +1,7 @@
 #!/bin/sh
-# 启动完成后检查 SFP 猫棒主机口（ALCATEL 3FE46541AA / 华为 MA5671A 通用）：
-# 2500base-X 是强制模式（无 in-band 自协商、无链路状态字），猫棒主机口卡死时
-# 路由器仍显示 carrier=1，但 rx_packets=0、pppoe-pon PADO timeout。
-# 实测 ALCATEL 猫棒需要 down 30s → up 才能唤醒（down 10s 无效）。
-# 华为 MA5671A 之前 down 10s 就够——统一用 down 30s 两种都能照顾到。
+# 启动完成后检查 SFP 猫棒主机口（ALCATEL 3FE46541AA / 华为 MA5671A 通用）
+# 2500base-X 强制模式，猫棒卡死时路由器仍报 carrier=1，但 rx_packets=0。
+# 实测 ALCATEL 需要：ethtool 1000→2500 重建 PCS 配置 + down 30s → up 才能唤醒。
 
 (
 	# 开机满 2 分钟再开始：给 cat stick 冷启动留足时间
@@ -24,20 +22,37 @@
 		exit 0
 	fi
 
-	logger -t sfp-reset "rx_packets=0, trying down 30s then up"
+	# 动作 1：ethtool 1000 → 2500（重建 PCS 配置）+ down 30s → up
+	logger -t sfp-reset "rx_packets=0, ethtool 1000->2500 then down 30s then up"
+	ethtool -s sfp speed 1000 2>/dev/null
+	sleep 3
+	ethtool -s sfp speed 2500 2>/dev/null
+	sleep 5
 	ip link set sfp down
 	sleep 30
 	ip link set sfp up
-	sleep 10
+	sleep 15
 
 	rx=$(cat /sys/class/net/sfp/statistics/rx_packets 2>/dev/null || echo 0)
 	if [ "$rx" != "0" ]; then
-		logger -t sfp-reset "waked by down 30s, rx_packets=$rx"
+		logger -t sfp-reset "waked by ethtool+down30s, rx_packets=$rx"
 		exit 0
 	fi
 
-	# 兜底：临时 IP ping 猫棒触发回包
-	logger -t sfp-reset "still 0 after down 30s, trying ping via temp IP"
+	# 动作 2：再 down 30s → up 一次
+	logger -t sfp-reset "still 0, retry down 30s then up"
+	ip link set sfp down
+	sleep 30
+	ip link set sfp up
+	sleep 15
+	rx=$(cat /sys/class/net/sfp/statistics/rx_packets 2>/dev/null || echo 0)
+	if [ "$rx" != "0" ]; then
+		logger -t sfp-reset "waked on retry, rx_packets=$rx"
+		exit 0
+	fi
+
+	# 动作 3：临时 IP ping 猫棒触发回包
+	logger -t sfp-reset "still 0, trying ping via temp IP"
 	ip addr add 192.168.1.100/24 dev sfp 2>/dev/null
 	ping -c 2 -W 2 192.168.1.10 >/dev/null 2>&1
 	ip addr del 192.168.1.100/24 dev sfp 2>/dev/null
