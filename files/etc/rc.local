@@ -1,22 +1,75 @@
 #!/bin/sh
-# 启动完成后检查 SFP 猫棒：
-# 2500base-X 是强制模式（无自协商），路由器重启后猫棒主机口可能卡在不发包的状态，
-# 表现是 sfp carrier=1 但 rx_packets 一直是 0、pppoe-pon 一直 PADO timeout。
-# 实测把 sfp down 10 秒再 up（让猫棒看到 link 真正断过一次）就能唤醒猫棒主机口。
+# 启动完成后检查 SFP 猫棒主机口：
+# 2500base-X 是强制模式（无 in-band 自协商、无链路状态字），路由器在猫棒主机口卡死时
+# 依然显示 carrier=1、Link is Up，但猫棒完全不发包（rx_packets=0、pppoe-pon PADO timeout）。
+# 猫棒主机口需要被「链路重置」唤醒，实测不同固件下有效的动作不同，
+# 因此按顺序尝试多种动作，每步用临时地址 ping 猫棒触发回包，收到包即停止。
+#
+# 实测有效的唤醒动作（不同固件/时序下先后次序不同，故全部按序试）：
+#   1. ip link set sfp down 10s → up（让猫棒看到 link 真正断过一次）
+#   2. sfp 驱动解绑重绑（重新探测模块，等于强制模块重新初始化）
+#   3. ip link set sfp down 20s → up（更长的断链）
+
 (
+	# 等 sfp 口出现且 carrier=1，最多等 90 秒
 	for i in $(seq 1 45); do
 		[ -e /sys/class/net/sfp ] && [ "$(cat /sys/class/net/sfp/carrier 2>/dev/null)" = "1" ] && break
 		sleep 2
 	done
 	sleep 5
-	if [ "$(cat /sys/class/net/sfp/statistics/rx_packets 2>/dev/null || echo 1)" = "0" ]; then
-		logger -t sfp-reset "sfp carrier up but rx_packets=0, cycling sfp link (down 10s)"
-		ip link set sfp down
-		sleep 10
-		ip link set sfp up
-		sleep 5
-		logger -t sfp-reset "after cycle rx_packets=$(cat /sys/class/net/sfp/statistics/rx_packets 2>/dev/null)"
+
+	# 已经收到包就什么都不做
+	if [ "$(cat /sys/class/net/sfp/statistics/rx_packets 2>/dev/null || echo 1)" != "0" ]; then
+		exit 0
 	fi
+
+	logger -t sfp-reset "sfp carrier up but rx_packets=0, trying wake-up actions"
+
+	# 动作 1：down 10s 再 up
+	logger -t sfp-reset "action 1: ip link down 10s then up"
+	ip link set sfp down
+	sleep 10
+	ip link set sfp up
+	sleep 8
+	# 用临时地址 ping 猫棒管理地址（192.168.1.10）触发它回包，然后检查收包计数
+	ip addr add 192.168.1.100/24 dev sfp 2>/dev/null
+	ping -c 2 -W 2 192.168.1.10 >/dev/null 2>&1
+	ip addr del 192.168.1.100/24 dev sfp 2>/dev/null
+	sleep 2
+	rx=$(cat /sys/class/net/sfp/statistics/rx_packets 2>/dev/null || echo 0)
+	if [ "$rx" != "0" ]; then
+		logger -t sfp-reset "waked by action 1, rx_packets=$rx"
+		exit 0
+	fi
+
+	# 动作 2：解绑重绑 sfp 驱动（重新探测模块）
+	logger -t sfp-reset "action 2: rebind sfp driver"
+	echo sfp > /sys/bus/platform/drivers/sfp/unbind 2>/dev/null
+	sleep 2
+	echo sfp > /sys/bus/platform/drivers/sfp/bind 2>/dev/null
+	sleep 8
+	ip addr add 192.168.1.100/24 dev sfp 2>/dev/null
+	ping -c 2 -W 2 192.168.1.10 >/dev/null 2>&1
+	ip addr del 192.168.1.100/24 dev sfp 2>/dev/null
+	sleep 2
+	rx=$(cat /sys/class/net/sfp/statistics/rx_packets 2>/dev/null || echo 0)
+	if [ "$rx" != "0" ]; then
+		logger -t sfp-reset "waked by action 2, rx_packets=$rx"
+		exit 0
+	fi
+
+	# 动作 3：down 20s 再 up
+	logger -t sfp-reset "action 3: ip link down 20s then up"
+	ip link set sfp down
+	sleep 20
+	ip link set sfp up
+	sleep 8
+	ip addr add 192.168.1.100/24 dev sfp 2>/dev/null
+	ping -c 2 -W 2 192.168.1.10 >/dev/null 2>&1
+	ip addr del 192.168.1.100/24 dev sfp 2>/dev/null
+	sleep 2
+
+	logger -t sfp-reset "wake-up finished, final rx_packets=$(cat /sys/class/net/sfp/statistics/rx_packets 2>/dev/null)"
 ) &
 
 exit 0
