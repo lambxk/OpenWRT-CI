@@ -2,39 +2,16 @@
 # 启动完成后检查 SFP 猫棒主机口：
 # 2500base-X 是强制模式（无 in-band 自协商、无链路状态字），路由器在猫棒主机口卡死时
 # 依然显示 carrier=1、Link is Up，但猫棒完全不发包（rx_packets=0、pppoe-pon PADO timeout）。
-# 猫棒主机口需要被「ARP/ICMP 流量触发」唤醒。
+# 猫棒主机口需要被「链路重置」唤醒，实测有效动作顺序是：
+#   1. 先 down 20s → up（让猫棒看到 link 真正断开，重新初始化主机口）
+#   2. 加临时 IP ping 192.168.1.10（触发 cat stick 回包）
+#   3. 若还不行，解绑重绑 sfp 驱动（强制模块重新探测初始化）
 #
-# 实测有效的唤醒动作（不同固件/时序下先后次序不同，故全部按序试）：
-#   1. 给 sfp 口临时加 192.168.1.100/24，ping 猫棒管理地址 192.168.1.10（0% 丢包，rx_packets 涨到 229）
-#   2. 如果第 1 步无效，尝试 down 20s → up，然后重复第 1 步
+# 注意：不能先用 ping 去「等待就绪」——carrier 起来不代表猫棒主机口已启动，
+# 只有先 down/up 重置链路，再 ping 才能唤醒。
 
 (
-	# 开机等满 2 分钟再开始：给 cat stick 冷启动留足时间，避免启动太早误判
-	up=$(cut -d. -f1 /proc/uptime 2>/dev/null || echo 0)
-	if [ "$up" -lt 120 ]; then
-		sleep $((120 - up))
-	fi
-
-	# 等待 cat stick 主机口真正就绪：2500base-X 强制模式，carrier=1 不代表猫棒已启动，
-	# 只有 ping 通猫棒管理地址（192.168.1.10）才算就绪。
-	# 最长等待 120 秒（cat stick 冷启动通常 20~40 秒）。
-	PING_DONE=0
-	for i in $(seq 1 40); do
-		ip addr add 192.168.1.100/24 dev sfp 2>/dev/null
-		if ping -c 1 -W 2 192.168.1.10 >/dev/null 2>&1; then
-			PING_DONE=1
-			break
-		fi
-		ip addr del 192.168.1.100/24 dev sfp 2>/dev/null
-		sleep 3
-	done
-	if [ "$PING_DONE" = "1" ]; then
-		ip addr del 192.168.1.100/24 dev sfp 2>/dev/null
-		exit 0
-	fi
-	ip addr del 192.168.1.100/24 dev sfp 2>/dev/null
-
-	# carrier 起来但 ping 不通，再检查收包计数
+	# 等 sfp 口出现且 carrier=1，最多等 90 秒
 	for i in $(seq 1 45); do
 		[ -e /sys/class/net/sfp ] && [ "$(cat /sys/class/net/sfp/carrier 2>/dev/null)" = "1" ] && break
 		sleep 2
@@ -46,10 +23,14 @@
 		exit 0
 	fi
 
-	logger -t sfp-reset "sfp ping fail but rx_packets=0, trying wake-up actions"
+	logger -t sfp-reset "sfp carrier up but rx_packets=0, trying wake-up actions"
 
-	# 动作 1：临时 IP ping 猫棒（实测有效）
-	logger -t sfp-reset "action 1: ping cat stick via temporary IP"
+	# 动作 1：先 down 20s → up，再 ping 192.168.1.10
+	logger -t sfp-reset "action 1: ip link down 20s then up + ping cat stick"
+	ip link set sfp down
+	sleep 20
+	ip link set sfp up
+	sleep 8
 	ip addr add 192.168.1.100/24 dev sfp 2>/dev/null
 	ping -c 2 -W 2 192.168.1.10 >/dev/null 2>&1
 	ip addr del 192.168.1.100/24 dev sfp 2>/dev/null
@@ -60,10 +41,26 @@
 		exit 0
 	fi
 
-	# 动作 2：down 20s → up，然后重复动作 1
-	logger -t sfp-reset "action 2: ip link down 20s then up"
+	# 动作 2：解绑重绑 sfp 驱动（强制模块重新探测初始化）
+	logger -t sfp-reset "action 2: rebind sfp driver"
+	echo sfp > /sys/bus/platform/drivers/sfp/unbind 2>/dev/null
+	sleep 2
+	echo sfp > /sys/bus/platform/drivers/sfp/bind 2>/dev/null
+	sleep 8
+	ip addr add 192.168.1.100/24 dev sfp 2>/dev/null
+	ping -c 2 -W 2 192.168.1.10 >/dev/null 2>&1
+	ip addr del 192.168.1.100/24 dev sfp 2>/dev/null
+	sleep 2
+	rx=$(cat /sys/class/net/sfp/statistics/rx_packets 2>/dev/null || echo 0)
+	if [ "$rx" != "0" ]; then
+		logger -t sfp-reset "waked by action 2, rx_packets=$rx"
+		exit 0
+	fi
+
+	# 动作 3：down 30s → up，再 ping
+	logger -t sfp-reset "action 3: ip link down 30s then up"
 	ip link set sfp down
-	sleep 20
+	sleep 30
 	ip link set sfp up
 	sleep 8
 	ip addr add 192.168.1.100/24 dev sfp 2>/dev/null
